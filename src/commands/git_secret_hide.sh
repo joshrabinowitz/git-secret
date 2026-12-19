@@ -31,7 +31,7 @@ function _optional_delete {
     while read -r line; do  # each line is a record like: filename: or filename:hash
       local filename
       filename=$(_get_record_filename "$line")
-      if [[ -e "$filename" ]]; then 
+      if [[ -e "$filename" ]]; then
         rm "$filename"
         if [[ -n "$_SECRETS_VERBOSE" ]]; then
           _message "deleted: $filename"
@@ -98,9 +98,9 @@ function hide {
   done
 
   shift $((OPTIND-1))
-  [ "$1" = '--' ] && shift
+  [[ "$1" = '--' ]] && shift
 
-  if [ $# -ne 0 ]; then
+  if [[ $# -ne 0 ]]; then
     _abort "hide does not understand params: $*"
   fi
 

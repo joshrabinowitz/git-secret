@@ -18,7 +18,7 @@ _SECRETS_DIR_PATHS_MAPPING="${_SECRETS_DIR_PATHS}/mapping.cfg"
 if [[ -n "$SECRETS_VERBOSE" ]] && [[ "$SECRETS_VERBOSE" -ne 0 ]]; then
   # shellcheck disable=SC2034
   _SECRETS_VERBOSE='1'
-  # _SECRETS_VERBOSE is empty or '1'. 
+  # _SECRETS_VERBOSE is empty or '1'.
   # Empty means 'off', any other value means 'on'.
 fi
 
@@ -395,7 +395,7 @@ function _prepend_relative_root_path {
 
   local subdir
   subdir=$(git rev-parse --show-prefix)   # get the subdir of repo, like "subdir/"
-  if [ -n "$subdir" ]; then
+  if [[ -n "$subdir" ]]; then
     full_path="$(dirname "$full_path")/${subdir}/$(basename "$full_path")"
   fi
 
@@ -545,7 +545,7 @@ function _exe_is_busybox {
   local is_busybox=0
   local stat_path
   stat_path=$(command -v "$exe")
-  if [ -L "$stat_path" ]; then
+  if [[ -L "$stat_path" ]]; then
     is_busybox=1
   fi
   echo "$is_busybox"
@@ -573,7 +573,7 @@ function _user_required {
   secrets_dir_keys=$(_get_secrets_dir_keys)
 
   # for info about 3>&-
-  # see https://github.com/bats-core/bats-core/blob/master/docs/source/writing-tests.md#file-descriptor-3-read-this-if-bats-hangs 
+  # see https://github.com/bats-core/bats-core/blob/master/docs/source/writing-tests.md#file-descriptor-3-read-this-if-bats-hangs
   local keys_exist
   keys_exist=$($SECRETS_GPG_COMMAND --homedir "$secrets_dir_keys" --no-permission-warning -n --list-keys 3>&-)
   local exit_code=$?
@@ -820,24 +820,24 @@ function _decrypt {
   local encrypted_filename
   encrypted_filename=$(_get_encrypted_filename "$filename")
 
-  if [ ! -f "$encrypted_filename" ]; then
+  if [[ ! -f "$encrypted_filename" ]]; then
     _warn_or_abort "cannot find file to decrypt: $encrypted_filename" "1" "$error_ok"
   else
-    # we no longer use --no-permission-warning on decryption, for #811 
+    # we no longer use --no-permission-warning on decryption, for #811
     local args=( "--use-agent" "--decrypt" )
-  
+
     if [[ "$write_to_file" -eq 1 ]]; then
       args+=( "-o" "$filename" )
     fi
-  
+
     if [[ "$force" -eq 1 ]]; then
       args+=( "--yes" )
     fi
-  
+
     if [[ -n "$homedir" ]]; then
       args+=( "--homedir" "$homedir" )
     fi
-  
+
     if [[ "$GPG_VER_MIN_21" -eq 1 ]]; then
       if [[ -n "$SECRETS_PINENTRY" ]]; then
         args+=( "--pinentry-mode" "$SECRETS_PINENTRY" )
@@ -851,7 +851,7 @@ function _decrypt {
     fi
 
     set +e   # disable 'set -e' so we can capture exit_code
-  
+
     #echo "# gpg passphrase: $passphrase" >&3
     local exit_code
     if [[ -n "$passphrase" ]]; then
@@ -863,9 +863,9 @@ function _decrypt {
       $SECRETS_GPG_COMMAND "${args[@]}" "$encrypted_filename"
       exit_code=$?
     fi
-  
+
     set -e  # re-enable set -e
-  
+
     # note that according to https://github.com/sobolevn/git-secret/issues/238 ,
     # it's possible for gpg to return a 0 exit code but not have decrypted the file
     #echo "# gpg exit code: $exit_code, error_ok: $error_ok" >&3
