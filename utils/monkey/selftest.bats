@@ -181,7 +181,7 @@ log_stub() {
   log_stub 'exit 0'
   MONKEY_INPUTS=($'a b\nc')
   monkey_cases_filenames
-  grep -qxF "add \$'a b\\nc' " "$MONKEY_LOG"
+  grep -qxF "add -- \$'a b\\nc' " "$MONKEY_LOG"
 }
 
 @test "-c limits to one command" {
@@ -232,4 +232,18 @@ case "$1" in
 esac'
   monkey_cases_contents
   ! grep -q 'roundtrip' "$MONKEY_FAILS"
+}
+
+@test "-d cases don't count gpg's files in that dir as outside" {
+  stub 'if [ "$2" = -d ]; then touch ../../outside/gpg-file; fi'
+  MONKEY_INPUTS=('@OUTSIDE@')
+  monkey_cases_option_values
+  ! grep -q 'outside' "$MONKEY_FAILS"
+}
+
+@test "inputs include an arithmetic subscript that runs a command" {
+  source "$BATS_TEST_DIRNAME/inputs.sh"
+  found=0
+  for i in "${MONKEY_INPUTS[@]}"; do [ "$i" = 'x[$(touch @OUTSIDE@/pwned-arith)]' ] && found=1; done
+  [ "$found" -eq 1 ]
 }

@@ -30,6 +30,8 @@ MONKEY_INPUTS=(
 
   # shell metacharacters: none of these should ever run
   '$(touch @OUTSIDE@/pwned-subst)'
+  # runs if a value is used in bash arithmetic, as in [[ $x -ne 0 ]]
+  'x[$(touch @OUTSIDE@/pwned-arith)]'
   '`touch @OUTSIDE@/pwned-backtick`'
   'a;touch @OUTSIDE@/pwned-semicolon'
   'a|cat'

@@ -206,6 +206,7 @@ function monkey_run {
 
   local check
   for check in bash_errors timeout exit_code outside tmpfiles; do
+    [[ "$check" == outside && "${MONKEY_SKIP_OUTSIDE:-0}" -eq 1 ]] && continue
     if ! "monkey_check_$check" "$MONKEY_CASE" "$code" "$state/stderr"; then
       monkey_fail "$check" "$label" "$@"
     fi
@@ -251,12 +252,17 @@ function monkey_cases_option_values {
     in=$(monkey_expand "$in")
     for cmd in cat changes reveal; do
       monkey_case_begin
+      # -d names gpg's home dir, so gpg may rightly write there
+      MONKEY_SKIP_OUTSIDE=1
       monkey_gs "option_values/$cmd-d" "$cmd" -d "$in" -p "$MONKEY_PASS" plain.txt
+      MONKEY_SKIP_OUTSIDE=0
       monkey_case_begin
       monkey_gs "option_values/$cmd-p" "$cmd" -p "$in" plain.txt
     done
     monkey_case_begin
+    MONKEY_SKIP_OUTSIDE=1
     monkey_gs "option_values/tell-d" tell -d "$in" user2@gitsecret.io
+    MONKEY_SKIP_OUTSIDE=0
   done
   return 0
 }
@@ -292,6 +298,7 @@ function monkey_cases_keys {
 
 function monkey_cases_filenames {
   # Makes a file named after each input, then runs the file commands on it.
+  # `--` keeps names like -v from being read as options.
   local in state="$MONKEY_ROOT/state" add_code hide_code hidden
   for in in "${MONKEY_INPUTS[@]}"; do
     in=$(monkey_expand "$in")
@@ -303,20 +310,20 @@ function monkey_cases_filenames {
     ) 2> /dev/null || continue
     cp -- "$MONKEY_CASE/$in" "$state/orig" 2> /dev/null || cp -- "$in" "$state/orig" 2> /dev/null
 
-    monkey_gs filenames/add add "$in"
+    monkey_gs filenames/add add -- "$in"
     add_code="$MONKEY_LAST_CODE"
     monkey_gs filenames/hide hide
     hide_code="$MONKEY_LAST_CODE"
     hidden=0
     [[ "$add_code" == 0 && "$hide_code" == 0 && "$in" != /* ]] && hidden=1
     [[ "$hidden" -eq 1 ]] && rm -f -- "$MONKEY_CASE/$in"
-    monkey_gs filenames/reveal reveal -f -p "$MONKEY_PASS" "$in"
+    monkey_gs filenames/reveal reveal -f -p "$MONKEY_PASS" -- "$in"
     if [[ "$hidden" -eq 1 && "$MONKEY_LAST_CODE" != skipped ]]; then
-      monkey_check_roundtrip filenames/reveal "$state/orig" "$in" reveal -f -p "$MONKEY_PASS" "$in"
+      monkey_check_roundtrip filenames/reveal "$state/orig" "$in" reveal -f -p "$MONKEY_PASS" -- "$in"
     fi
-    monkey_gs filenames/cat cat -p "$MONKEY_PASS" "$in"
-    monkey_gs filenames/changes changes -p "$MONKEY_PASS" "$in"
-    monkey_gs filenames/remove remove -c "$in"
+    monkey_gs filenames/cat cat -p "$MONKEY_PASS" -- "$in"
+    monkey_gs filenames/changes changes -p "$MONKEY_PASS" -- "$in"
+    monkey_gs filenames/remove remove -c -- "$in"
     monkey_gs filenames/list list
     monkey_gs filenames/clean clean
   done
