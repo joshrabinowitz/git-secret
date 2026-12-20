@@ -28,6 +28,12 @@ MONKEY_GIT_SECRET="${MONKEY_GIT_SECRET:-$MONKEY_REPO_ROOT/git-secret}"
 MONKEY_BASH_ERRORS='unbound variable|syntax error|command not found|bad substitution|ambiguous redirect'
 
 
+function monkey_expand {
+  # Prints the input with @OUTSIDE@ replaced by the watched outside dir.
+  printf '%s' "${1//@OUTSIDE@/$MONKEY_ROOT/outside}"
+}
+
+
 function monkey_setup_root {
   # Under /tmp, not $TMPDIR: macOS's $TMPDIR is long, and gpg puts a socket
   # in .gitsecret/keys, whose path must fit in 104 bytes.

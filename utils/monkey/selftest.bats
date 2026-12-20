@@ -152,3 +152,20 @@ fail_count() {
   path="$MONKEY_ROOT/cases/99999/.gitsecret/keys/S.gpg-agent.extra"
   [ "${#path}" -le 104 ]
 }
+
+@test "inputs load" {
+  # shellcheck source=utils/monkey/inputs.sh
+  source "$BATS_TEST_DIRNAME/inputs.sh"
+  [ "${#MONKEY_INPUTS[@]}" -ge 60 ]
+  for want in '' '-' '--' '-e' $'a\nb' '../x' '@OUTSIDE@/x'; do
+    found=0
+    for i in "${MONKEY_INPUTS[@]}"; do [ "$i" = "$want" ] && found=1; done
+    [ "$found" -eq 1 ] || { echo "missing: $(printf %q "$want")"; false; }
+  done
+}
+
+@test "expand replaces token" {
+  [ "$(monkey_expand '@OUTSIDE@/x')" = "$MONKEY_ROOT/outside/x" ]
+  [ "$(monkey_expand 'a@OUTSIDE@b@OUTSIDE@')" = "a$MONKEY_ROOT/outsideb$MONKEY_ROOT/outside" ]
+  [ "$(monkey_expand $'plain\nline')" = $'plain\nline' ]
+}
