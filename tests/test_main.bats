@@ -89,3 +89,11 @@ function gpg_ver_min_21_for {
   [ "$status" -ne 0 ] || false
   [[ "$output" == *"safe.directory"* ]]
 }
+
+
+@test "run 'list' with SECRETS_DIR outside the repo" {
+  SECRETS_DIR=.. run git secret list
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git-secret: abort: SECRETS_DIR must be a dir inside the repo: "* ]] || false
+  [[ "$output" != *"fatal:"* ]] || false
+}

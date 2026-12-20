@@ -274,9 +274,16 @@ function _check_ignore {
 
 
 function _git_normalize_filename {
+  # Prints the path relative to the repo root. Aborts with git-secret's own
+  # message, not git's, for an empty name or a path outside the repo.
   local filename="$1" # required
 
-  git ls-files --full-name -o -- "$filename"
+  if [[ -z "$filename" ]]; then
+    _abort "empty file name"
+  fi
+  if ! git ls-files --full-name -o -- "$filename" 2> /dev/null; then
+    _abort "not inside the repo: $filename"
+  fi
 }
 
 
@@ -509,11 +516,12 @@ function _secrets_dir_is_not_ignored {
   git_secret_dir=$(_get_secrets_dir)
 
   local ignore_status=0
-  _check_ignore "$git_secret_dir" || ignore_status=$?
+  # git exits 128 for a dir outside the repo, as with SECRETS_DIR=..
+  _check_ignore "$git_secret_dir" 2> /dev/null || ignore_status=$?
   if [[ "$ignore_status" -eq 0 ]]; then
     _abort "entry already in .gitignore: $git_secret_dir"
   elif [[ "$ignore_status" -ne 1 ]]; then
-    _abort "unable to check ignore status: $git_secret_dir" "$ignore_status"
+    _abort "SECRETS_DIR must be a dir inside the repo: $git_secret_dir"
   fi
 }
 

@@ -111,3 +111,18 @@ function _has_line {
   run git secret remove -Z "$SECOND_FILE"
   [ "$status" -ne 0 ]
 }
+
+
+@test "run 'remove' with a path outside the repo" {
+  run git secret remove ..
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git-secret: abort: not inside the repo: .."* ]] || false
+  [[ "$output" != *"fatal:"* ]] || false
+}
+
+
+@test "run 'remove' with an empty file name" {
+  run git secret remove ''
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git-secret: abort: empty file name"* ]] || false
+}

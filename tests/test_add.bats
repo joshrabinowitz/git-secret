@@ -336,3 +336,32 @@ function teardown {
   [ "$status" -ne 0 ]
   [[ "$output" == *"not a regular file inside the repo"* ]] || false
 }
+
+
+@test "run 'add' with a path outside the repo" {
+  local outside
+  outside=$(mktemp -d /tmp/git-secret-outside.XXXXXX)
+  echo "outside content" > "$outside/file"
+
+  run git secret add "$outside/file"
+  rm -rf "$outside"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git-secret: abort: not inside the repo: $outside/file"* ]] || false
+  [[ "$output" != *"fatal:"* ]] || false
+}
+
+
+@test "run 'add' with '..'" {
+  run git secret add ..
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git-secret: abort: not inside the repo: .."* ]] || false
+  [[ "$output" != *"fatal:"* ]] || false
+}
+
+
+@test "run 'add' with an empty file name" {
+  run git secret add ''
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git-secret: abort: empty file name"* ]] || false
+  [[ "$output" != *"fatal:"* ]] || false
+}

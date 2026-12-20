@@ -13,6 +13,8 @@
 ### Bugfixes
 
 - When git can't find the repo, show git's error, which may say why (#891)
+- An empty file name, a path outside the repo, or a `SECRETS_DIR` outside the repo gives
+  git-secret's own error and exit code 1, not git's `fatal:` message and exit code 128
 - `tell` and `removeperson` report gpg errors (such as a read-only keyring) instead of exiting silently (#984)
 - Report gpg errors when listing public keys, instead of exiting silently
 - When gpg exits successfully but doesn't create the revealed file, `reveal` says what to check (#871)
