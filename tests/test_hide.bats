@@ -51,6 +51,8 @@ function teardown {
 function arithmetic_payload {
   local quoted
   printf -v quoted '%q' "$1"
+  # Keep the command substitution literal when constructing the test value.
+  # shellcheck disable=SC2016
   printf 'x[$(touch %s)]' "$quoted"
 }
 
