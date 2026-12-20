@@ -45,7 +45,6 @@ function tell {
   done
 
   shift $((OPTIND-1))
-  [[ "$1" = "--" ]] && shift
 
   # Validates that application is initialized:
   _secrets_dir_exists

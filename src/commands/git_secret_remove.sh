@@ -17,7 +17,6 @@ function remove {
   done
 
   shift $((OPTIND-1))
-  [[ "$1" = '--' ]] && shift
 
   # Validate if user exists:
   _user_required

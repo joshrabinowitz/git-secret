@@ -22,6 +22,8 @@
 - Handle secret files whose names look like options, such as `-e` or `-n`
 - `hide`, `cat`, `changes`, `clean` and `remove` work on files named like
   options, such as `-e`
+- A file or email named `--` after the `--` that ends the options is no longer dropped,
+  as in `git secret add -- --`
 - Fix `reveal` and `cat` of a file in a nested dir when run from a repo subdir
 - `add` anchors new `.gitignore` entries to the repo root, so adding a top-level file
   no longer ignores files with the same name in subdirectories

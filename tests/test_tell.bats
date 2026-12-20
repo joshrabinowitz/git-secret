@@ -363,3 +363,10 @@ function teardown {
   run git secret tell -d "$TEST_GPG_HOMEDIR" "DEADBEEFDEADBEEFDEADBEEFDEADBEEFDEADBEEF"
   [ "$status" -eq 1 ]
 }
+
+
+@test "run 'tell' with '--' as the email" {
+  run git secret tell -d "$TEST_GPG_HOMEDIR" -- --
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"does not appear to be an email or fingerprint: --"* ]] || false
+}

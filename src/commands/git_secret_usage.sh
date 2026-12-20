@@ -13,7 +13,6 @@ function usage {
   done
 
   shift $((OPTIND-1))
-  [[ "$1" = "--" ]] && shift
 
   echo "usage: git secret [--version] [command] [command-options]"
   echo ""

@@ -4,7 +4,8 @@ load _test_base
 
 # Files whose names look like command-line options.
 # Checks use `|| false`: see #1459.
-DASH_FILES=( '-e' '--x' )
+# '--' comes first, so `add -- --` must not treat it as a second `--`.
+DASH_FILES=( '--' '-e' '--x' )
 
 FINGERPRINT=""
 
@@ -124,4 +125,31 @@ function teardown {
     [ -f "./$f$SECRETS_EXTENSION" ] || false
     [ ! -f "./$f" ] || false
   done
+}
+
+
+@test "run 'reveal' on only the file named '--'" {
+  git secret hide >> "$TEST_OUTPUT_FILE" 2>&1
+  rm -f -- "${DASH_FILES[@]}"
+
+  local password
+  password=$(test_user_password "$TEST_DEFAULT_USER")
+
+  run git secret reveal -d "$TEST_GPG_HOMEDIR" -p "$password" -- --
+  [ "$status" -eq 0 ] || false
+  [ -f ./-- ] || false
+  [ ! -f ./-e ] || false
+}
+
+
+@test "run 'changes' on only the file named '--'" {
+  git secret hide >> "$TEST_OUTPUT_FILE" 2>&1
+  echo "changed" > ./-e
+
+  local password
+  password=$(test_user_password "$TEST_DEFAULT_USER")
+
+  run git secret changes -d "$TEST_GPG_HOMEDIR" -p "$password" -- --
+  [ "$status" -eq 0 ] || false
+  [[ "$output" != *"changed"* ]] || false
 }

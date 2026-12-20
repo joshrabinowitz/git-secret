@@ -83,7 +83,6 @@ function hide {
   done
 
   shift $((OPTIND-1))
-  [[ "$1" = '--' ]] && shift
 
   if [[ $# -ne 0 ]]; then
     _abort "hide does not understand params: $*"
