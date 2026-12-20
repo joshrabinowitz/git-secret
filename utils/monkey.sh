@@ -124,13 +124,25 @@ function monkey_stop_agents {
 
 
 function monkey_timeout {
+  # monkey_timeout <secs> <command...>: runs the command in its own session,
+  # so it has no terminal and a passphrase prompt fails instead of waiting
+  # on yours. On timeout, kills its whole process group and exits 142.
   local secs="$1"
   shift
-  if command -v timeout > /dev/null; then
-    timeout "$secs" "$@"
-  else
-    perl -e 'alarm shift; exec @ARGV or exit 127' "$secs" "$@"
-  fi
+  perl -e '
+    use POSIX ();
+    my $secs = shift;
+    my $pid = fork;
+    die "monkey: fork: $!\n" unless defined $pid;
+    if ($pid == 0) { POSIX::setsid(); exec @ARGV or exit 127; }
+    $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 1; kill "KILL", -$pid; exit 142 };
+    alarm $secs;
+    waitpid $pid, 0;
+    my $status = $?;
+    alarm 0;
+    kill "TERM", -$pid;
+    exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
+  ' "$secs" "$@"
 }
 
 
@@ -246,19 +258,34 @@ function monkey_check_roundtrip {
 }
 
 
+function monkey_safe_homedir {
+  # monkey_safe_homedir <dir>: false for an absolute dir outside the temp
+  # root, where gpg would write its keyring if it could (`-d /` as root).
+  [[ "$1" != /* || "$1" == "$MONKEY_ROOT"/* ]]
+}
+
+
+function monkey_uid {
+  id -u
+}
+
+
 function monkey_cases_option_values {
   local in cmd
   for in in "${MONKEY_INPUTS[@]}"; do
     in=$(monkey_expand "$in")
     for cmd in cat changes reveal; do
-      monkey_case_begin
-      # -d names gpg's home dir, so gpg may rightly write there
-      MONKEY_SKIP_OUTSIDE=1
-      monkey_gs "option_values/$cmd-d" "$cmd" -d "$in" -p "$MONKEY_PASS" plain.txt
-      MONKEY_SKIP_OUTSIDE=0
+      if monkey_safe_homedir "$in"; then
+        monkey_case_begin
+        # -d names gpg's home dir, so gpg may rightly write there
+        MONKEY_SKIP_OUTSIDE=1
+        monkey_gs "option_values/$cmd-d" "$cmd" -d "$in" -p "$MONKEY_PASS" plain.txt
+        MONKEY_SKIP_OUTSIDE=0
+      fi
       monkey_case_begin
       monkey_gs "option_values/$cmd-p" "$cmd" -p "$in" plain.txt
     done
+    monkey_safe_homedir "$in" || continue
     monkey_case_begin
     MONKEY_SKIP_OUTSIDE=1
     monkey_gs "option_values/tell-d" tell -d "$in" user2@gitsecret.io
@@ -484,6 +511,10 @@ function monkey_main {
     exit 2
   fi
 
+  if [[ "$(monkey_uid)" -eq 0 ]]; then
+    echo "monkey: don't run as root: some cases point gpg at other dirs" >&2
+    exit 2
+  fi
   if [[ ! -x "$MONKEY_GIT_SECRET" ]]; then
     echo "monkey: no git-secret at $MONKEY_GIT_SECRET; run 'make build' first" >&2
     exit 2

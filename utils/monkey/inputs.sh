@@ -73,16 +73,16 @@ MONKEY_INPUTS=(
   $'\e[31mred\e[0m'
   $'\b'
 
-  # unicode
+  # unicode; written as UTF-8 bytes, since bash 3.2 has no \u
   'café'
   'naïve'
   '田中さん'
   'Ω≈ç√'
-  $'\u202eright-to-left'
-  $'e\u0301'
+  $'\xe2\x80\xaeright-to-left'
+  $'e\xcc\x81'
   '😍'
-  $'\ufeffbom'
-  $'\u200bzero-width'
+  $'\xef\xbb\xbfbom'
+  $'\xe2\x80\x8bzero-width'
 
   # long
   "$(printf 'a%.0s' {1..300})"

@@ -247,3 +247,45 @@ esac'
   for i in "${MONKEY_INPUTS[@]}"; do [ "$i" = 'x[$(touch @OUTSIDE@/pwned-arith)]' ] && found=1; done
   [ "$found" -eq 1 ]
 }
+
+@test "commands run in their own session, away from the terminal" {
+  stub "ps -o tty= -p \$\$ > '$MONKEY_ROOT/state/tty'; ps -o pgid= -p \$\$ > '$MONKEY_ROOT/state/pgid'"
+  run_stub session
+  [ "$(tr -d ' ' < "$MONKEY_ROOT/state/pgid")" != "$(ps -o pgid= -p $$ | tr -d ' ')" ]
+  # no controlling terminal: ps shows ?? on macOS, ? on Linux
+  [[ "$(tr -d ' ' < "$MONKEY_ROOT/state/tty")" == '?'* ]]
+}
+
+@test "timeout kills the command's children too" {
+  MONKEY_TIMEOUT=1
+  stub "sleep 30 & echo \$! > '$MONKEY_ROOT/state/child'; wait"
+  run_stub children
+  grep -q '^monkey: FAIL: timeout: children: ' "$MONKEY_FAILS"
+  sleep 1
+  ! kill -0 "$(cat "$MONKEY_ROOT/state/child")" 2> /dev/null
+}
+
+@test "-d cases skip absolute paths outside the temp root" {
+  log_stub 'exit 0'
+  MONKEY_INPUTS=('/' '//' '@OUTSIDE@/x')
+  monkey_cases_option_values
+  ! grep -E -- "-d / |-d // " "$MONKEY_LOG" || false
+  grep -qF -- "-d $MONKEY_ROOT/outside/x " "$MONKEY_LOG"
+}
+
+@test "refuses to run as root" {
+  run bash -c "source '$BATS_TEST_DIRNAME/../monkey.sh'; monkey_uid() { echo 0; }; MONKEY_GIT_SECRET=/nonexistent; monkey_main"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"don't run as root"* ]]
+}
+
+@test "monkey_run stops if the temp root is unset" {
+  run bash -c "source '$BATS_TEST_DIRNAME/../monkey.sh'; rm() { echo \"rm \$*\" >> '$MONKEY_ROOT/state/rm-calls'; }; MONKEY_ROOT=; MONKEY_CASE=/nonexistent; monkey_run x true"
+  [ "$status" -ne 0 ]
+  [ ! -s "$MONKEY_ROOT/state/rm-calls" ]
+}
+
+@test "unicode inputs are real characters under bash 3.2" {
+  run /bin/bash -c "source '$BATS_TEST_DIRNAME/inputs.sh'; for i in \"\${MONKEY_INPUTS[@]}\"; do case \"\$i\" in *'\\u'*) echo \"literal: \$i\"; esac; done"
+  [ -z "$output" ]
+}
