@@ -123,6 +123,12 @@ Because the output of many commands can be affected by the SECRETS_VERBOSE envir
 variable (which enables verbosity), it's best not to expect a particular number of lines of
 output from commands.
 
+`utils/monkey.sh` is a slower, on-demand bug hunt: it runs the commands with odd options,
+file names, contents and environment variables, and reports bash errors, crashes, hangs and
+files written outside the repo. Run `make build` first. A full run takes a while, so use
+`-g` to run one kind of case (for example `utils/monkey.sh -g filenames`) or `-c` for one
+command; `-h` lists the options. Its own tests are in `utils/monkey/selftest.bats`.
+
 ### Release process
 
 To create a new release, (you'll first need permission to commit to the repo, of course):

@@ -169,3 +169,67 @@ fail_count() {
   [ "$(monkey_expand 'a@OUTSIDE@b@OUTSIDE@')" = "a$MONKEY_ROOT/outsideb$MONKEY_ROOT/outside" ]
   [ "$(monkey_expand $'plain\nline')" = $'plain\nline' ]
 }
+
+# log_stub: a stub that records each call's arguments, one line per call
+log_stub() {
+  MONKEY_LOG="$MONKEY_ROOT/state/calls"
+  : > "$MONKEY_LOG"
+  stub "printf '%q ' \"\$@\" >> '$MONKEY_LOG'; echo >> '$MONKEY_LOG'; $1"
+}
+
+@test "filenames case passes the name as one argument" {
+  log_stub 'exit 0'
+  MONKEY_INPUTS=($'a b\nc')
+  monkey_cases_filenames
+  grep -qxF "add \$'a b\\nc' " "$MONKEY_LOG"
+}
+
+@test "-c limits to one command" {
+  log_stub 'exit 0'
+  MONKEY_INPUTS=(x '-e')
+  MONKEY_ONLY=cat
+  monkey_cases_all
+  [ -s "$MONKEY_LOG" ]
+  ! grep -v '^cat ' "$MONKEY_LOG"
+}
+
+@test "-g limits to one generator" {
+  log_stub 'exit 0'
+  MONKEY_INPUTS=(x)
+  MONKEY_GENERATOR=keys
+  monkey_cases_all
+  [ "$(wc -l < "$MONKEY_LOG")" -eq 3 ]
+}
+
+@test "random mode is reproducible" {
+  log_stub 'exit 0'
+  MONKEY_INPUTS=(a b c d e f g)
+  monkey_cases_random 7 20
+  cp "$MONKEY_LOG" "$MONKEY_ROOT/state/first"
+  : > "$MONKEY_LOG"
+  monkey_cases_random 7 20
+  [ "$(wc -l < "$MONKEY_LOG")" -eq 20 ]
+  cmp "$MONKEY_LOG" "$MONKEY_ROOT/state/first"
+}
+
+@test "roundtrip check detects a changed file" {
+  stub 'if [ "$1" = reveal ]; then for f in monkey-*; do :; done; for f in empty binary no-newline big; do printf changed > "monkey-$f"; done; fi'
+  monkey_cases_contents
+  grep -q '^monkey: FAIL: roundtrip: contents/' "$MONKEY_FAILS"
+}
+
+@test "roundtrip check passes when the file comes back the same" {
+  stub 'case "$1" in hide) mkdir -p ../../state/saved; cp monkey-* ../../state/saved/;; reveal) cp ../../state/saved/monkey-* .;; esac'
+  monkey_cases_contents
+  ! grep -q 'roundtrip' "$MONKEY_FAILS"
+}
+
+@test "contents case keeps the encrypted files" {
+  stub 'names="monkey-empty monkey-binary monkey-no-newline monkey-big"
+case "$1" in
+  hide) for f in $names; do touch "$f.secret"; done;;
+  reveal) for f in $names; do [ -f "$f.secret" ] && cp "../../state/orig.d/$f" .; done;;
+esac'
+  monkey_cases_contents
+  ! grep -q 'roundtrip' "$MONKEY_FAILS"
+}
