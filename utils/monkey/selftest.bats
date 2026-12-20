@@ -1,0 +1,154 @@
+#!/usr/bin/env bats
+# Self-tests for utils/monkey.sh, using a stub in place of git-secret.
+# Run: vendor/bats-core/bin/bats utils/monkey/selftest.bats
+
+setup() {
+  # shellcheck source=utils/monkey.sh
+  source "$BATS_TEST_DIRNAME/../monkey.sh"
+  monkey_setup_root
+}
+
+teardown() {
+  MONKEY_KEEP=0 monkey_cleanup > /dev/null
+}
+
+# stub <bash code>: makes the stub that stands in for git-secret
+stub() {
+  local path="$MONKEY_ROOT/state/stub"
+  printf '#!/usr/bin/env bash\n%s\n' "$1" > "$path"
+  chmod +x "$path"
+  MONKEY_GIT_SECRET="$path"
+}
+
+# run_stub <label> [args...]: runs the stub as one case
+run_stub() {
+  local label="$1"
+  shift
+  monkey_case_begin
+  monkey_run "$label" "$MONKEY_GIT_SECRET" "$@"
+}
+
+fail_count() {
+  wc -l < "$MONKEY_FAILS" | tr -d ' '
+}
+
+@test "harmless command passes" {
+  stub 'exit 0'
+  run_stub ok
+  [ "$(fail_count)" -eq 0 ]
+}
+
+@test "ordinary error exit is not a failure" {
+  stub 'echo "git-secret: abort: no such file" >&2; exit 1'
+  run_stub ordinary
+  [ "$(fail_count)" -eq 0 ]
+}
+
+@test "detects bash error" {
+  stub 'echo "line 3: x: unbound variable" >&2; exit 1'
+  run_stub unbound
+  [ "$(fail_count)" -eq 1 ]
+  grep -q '^monkey: FAIL: bash_errors: unbound: ' "$MONKEY_FAILS"
+}
+
+@test "detects crash exit" {
+  stub 'exit 127'
+  run_stub crash
+  grep -q '^monkey: FAIL: exit_code: crash: ' "$MONKEY_FAILS"
+}
+
+@test "detects hang" {
+  MONKEY_TIMEOUT=1
+  stub 'sleep 5'
+  run_stub hang
+  grep -q '^monkey: FAIL: timeout: hang: ' "$MONKEY_FAILS"
+  ! grep -q 'exit_code' "$MONKEY_FAILS"
+}
+
+@test "detects write outside repo" {
+  stub 'touch ../../outside/x'
+  run_stub escape
+  grep -q '^monkey: FAIL: outside: escape: ' "$MONKEY_FAILS"
+}
+
+@test "detects change to a file outside repo" {
+  printf 'before\n' > "$MONKEY_ROOT/home/existing"
+  sleep 1
+  stub 'printf after > ../../home/existing'
+  run_stub modify
+  grep -q '^monkey: FAIL: outside: modify: ' "$MONKEY_FAILS"
+}
+
+@test "writes inside the repo are fine" {
+  stub 'touch inside; mkdir -p sub; touch sub/file'
+  run_stub inside
+  [ "$(fail_count)" -eq 0 ]
+}
+
+@test "detects leftover tmp file" {
+  stub 'touch "$TMPDIR/_git_secret.abc"'
+  run_stub tmp
+  grep -q '^monkey: FAIL: tmpfiles: tmp: ' "$MONKEY_FAILS"
+}
+
+@test "failure line is one line for newline input" {
+  stub 'exit 127'
+  run_stub newline $'a\nb'
+  [ "$(fail_count)" -eq 1 ]
+  grep -qF "\$'a\\nb'" "$MONKEY_FAILS"
+}
+
+@test "command line in failure can be re-run" {
+  stub 'exit 127'
+  run_stub rerun 'a b' "it's"
+  line=$(cat "$MONKEY_FAILS")
+  cmd="${line#monkey: FAIL: exit_code: rerun: }"
+  eval "set -- $cmd"
+  [ "$#" -eq 3 ]
+  [ "$2" = 'a b' ]
+  [ "$3" = "it's" ]
+}
+
+@test "cases are isolated" {
+  mkdir "$MONKEY_ROOT/template/.gitsecret"
+  stub 'rm -rf .gitsecret'
+  run_stub first
+  stub 'test -d .gitsecret || exit 200'
+  run_stub second
+  [ "$(fail_count)" -eq 0 ]
+}
+
+@test "counts cases" {
+  stub 'exit 0'
+  run_stub one
+  run_stub two
+  [ "$MONKEY_COUNT" -eq 2 ]
+}
+
+@test "temp root removed" {
+  root="$MONKEY_ROOT"
+  monkey_cleanup
+  [ ! -d "$root" ]
+}
+
+@test "temp root kept with MONKEY_KEEP=1" {
+  root="$MONKEY_ROOT"
+  run env MONKEY_KEEP=1 bash -c "source '$BATS_TEST_DIRNAME/../monkey.sh'; MONKEY_ROOT='$root'; monkey_cleanup"
+  [ -d "$root" ]
+  [ "$output" = "monkey: kept: $root" ]
+}
+
+@test "timeout works without the timeout command" {
+  MONKEY_TIMEOUT=1
+  PATH="$MONKEY_ROOT/state/bin:/usr/bin:/bin"
+  stub 'sleep 5'
+  run_stub perl-timeout
+  if command -v timeout > /dev/null; then skip "a timeout command is in /usr/bin or /bin"; fi
+  grep -q '^monkey: FAIL: timeout: perl-timeout: ' "$MONKEY_FAILS"
+}
+
+@test "temp root is short enough for gpg's sockets" {
+  # gpg puts a socket in .gitsecret/keys; macOS limits socket paths to 104 bytes
+  path="$MONKEY_ROOT/cases/99999/.gitsecret/keys/S.gpg-agent.extra"
+  [ "${#path}" -le 104 ]
+}
