@@ -1,7 +1,7 @@
 ---
 layout: post
 title: 'git-secret'
-date: 2026-12-20 17:14:12 +0000
+date: 2026-12-20 17:45:27 +0000
 permalink: git-secret
 categories: usage
 ---
