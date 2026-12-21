@@ -43,7 +43,7 @@ not be been modified since the last time they were encrypted.
 ## OPTIONS
 
     -v  - verbose, shows extra information.
-    -c  - deletes encrypted files before creating new ones.
+    -c  - re-encrypts all files, even with -m.
     -F  - forces hide to continue if a file to encrypt is missing.
     -P  - preserve permissions of unencrypted file in encrypted file.
     -d  - deletes unencrypted files after encryption.
@@ -54,7 +54,7 @@ not be been modified since the last time they were encrypted.
 ## ENV VARIABLES
 
 - `SECRETS_GPG_COMMAND` changes the default `gpg` command to anything else
-- `SECRETS_GPG_ARMOR` is a boolean to enable [`--armor` mode](https://www.gnupg.org/gph/en/manual/r1290.html) to store secrets in text format over binary
+- `SECRETS_GPG_ARMOR` requests ASCII-armored output as documented at [git-secret(7)](https://sobolevn.me/git-secret/)
 - `SECRETS_DIR` changes the default `.gitsecret/` folder to another name as documented at [git-secret(7)](https://sobolevn.me/git-secret/)
 - `SECRETS_EXTENSION` changes the default `.secret` file extension
 - `SECRETS_VERBOSE` changes the output verbosity as documented at [git-secret(7)](https://sobolevn.me/git-secret/)
