@@ -1,7 +1,7 @@
 ---
 layout: post
 title: 'git-secret-remove'
-date: 2026-12-21 04:47:12 +0000
+date: 2026-12-21 07:01:35 +0000
 permalink: git-secret-remove
 categories: command
 ---
